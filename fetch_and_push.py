@@ -33,41 +33,40 @@ def is_ai_related(repo):
 
 
 def fetch_trending_repos():
-    since = (datetime.utcnow() - timedelta(days=7)).strftime("%Y-%m-%d")
-    repos = []
-    for page in range(1, 4):
-        r = requests.get(
-            "https://api.github.com/search/repositories",
-            params={
-                "q": f"created:>{since} stars:>50",
-                "sort": "stars",
-                "order": "desc",
-                "per_page": 100,
-                "page": page,
-            },
-            headers={"Accept": "application/vnd.github.v3+json"},
-        )
-        if r.status_code != 200:
-            break
-        repos.extend(r.json().get("items", []))
-    return [r for r in repos if is_ai_related(r)]
+    since = (datetime.now(tz=None) - timedelta(days=7)).strftime("%Y-%m-%d")
+    r = requests.get(
+        "https://api.github.com/search/repositories",
+        params={
+            "q": f"created:>{since} stars:>50",
+            "sort": "stars",
+            "order": "desc",
+            "per_page": 100,
+        },
+        headers={"Accept": "application/vnd.github.v3+json"},
+    )
+    if r.status_code != 200:
+        return []
+    repos = r.json().get("items", [])
+    ai_repos = [r for r in repos if is_ai_related(r)]
+    ai_repos.sort(key=lambda x: x["stargazers_count"], reverse=True)
+    return ai_repos[:10]
 
 
 def fetch_hot_existing_repos():
-    since = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
+    since = (datetime.now(tz=None) - timedelta(days=1)).strftime("%Y-%m-%d")
     r = requests.get(
         "https://api.github.com/search/repositories",
         params={
             "q": f"pushed:>{since} stars:>1000 topic:machine-learning OR topic:deep-learning OR topic:llm OR topic:ai OR topic:artificial-intelligence",
             "sort": "stars",
             "order": "desc",
-            "per_page": 30,
+            "per_page": 10,
         },
         headers={"Accept": "application/vnd.github.v3+json"},
     )
     if r.status_code != 200:
         return []
-    return r.json().get("items", [])
+    return r.json().get("items", [])[:10]
 
 
 def build_card(new_repos, hot_repos):
